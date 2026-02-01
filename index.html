@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Public Service - Pro App</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="manifest" href="data:application/manifest+json,{'name':'Public Service','short_name':'PS','start_url':'.','display':'standalone','background_color':'#ffffff','theme_color':'#27ae60'}">
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root { --main: #27ae60; --dark: #121212; --gray: #f8f9fa; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { margin: 0; background: var(--gray); overflow-x: hidden; }
+
+        /* Premium UI Shell */
+        .app-container { max-width: 450px; margin: auto; min-height: 100vh; background: white; display: flex; flex-direction: column; position: relative; }
+        
+        /* Header */
+        .app-header { background: var(--dark); color: white; padding: 25px 20px; border-radius: 0 0 30px 30px; position: sticky; top: 0; z-index: 100; box-shadow: 0 5px 20px rgba(0,0,0,0.2); }
+        
+        /* Ride Cards */
+        .ride-card { background: white; border: 2px solid #eee; border-radius: 18px; padding: 15px; margin: 10px; display: flex; align-items: center; transition: 0.3s; cursor: pointer; }
+        .ride-card.active { border-color: var(--main); background: #f0fff4; }
+        .ride-card i { font-size: 28px; width: 50px; color: var(--main); }
+        .ride-info { flex: 1; }
+        .ride-info b { font-size: 16px; display: block; }
+
+        /* Forms */
+        .input-box { background: #f1f3f5; border: none; padding: 16px; border-radius: 12px; width: 100%; margin-bottom: 12px; font-size: 15px; outline: none; border: 1px solid transparent; }
+        .input-box:focus { border: 1px solid var(--main); background: white; }
+        .btn-action { background: var(--main); color: white; border: none; padding: 18px; border-radius: 15px; width: 100%; font-weight: bold; font-size: 16px; cursor: pointer; box-shadow: 0 4px 12px rgba(39,174,96,0.3); }
+
+        /* Navigation */
+        .nav-bottom { position: fixed; bottom: 0; width: 100%; max-width: 450px; background: white; display: flex; height: 75px; border-top: 1px solid #eee; z-index: 1000; }
+        .nav-tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #888; font-size: 12px; }
+        .nav-tab.active { color: var(--main); font-weight: bold; }
+        .nav-tab i { font-size: 22px; margin-bottom: 4px; }
+
+        /* Overlays */
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 2000; display: none; flex-direction: column; align-items: center; justify-content: center; color: white; padding: 20px; text-align: center; }
+        .loader { width: 80px; height: 80px; border: 6px solid #fff; border-top-color: var(--main); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .hidden { display: none !important; }
+        .status-badge { padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .pending { background: #fff3cd; color: #856404; }
+        .active-badge { background: #d4edda; color: #155724; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+
+    <div id="screen-auth" class="screen" style="padding: 20px;">
+        <br><br>
+        <h1 style="color:var(--main)">স্বাগতম!</h1>
+        <p>সঠিক তথ্য দিয়ে লগইন বা সাইন-আপ করুন</p>
+        <br>
+        <input type="email" id="u-email" class="input-box" placeholder="ইমেইল (Admin: jayantakirtania410@gmail.com)">
+        <input type="number" id="u-phone" class="input-box" placeholder="মোবাইল নম্বর">
+        <input type="password" id="u-pass" class="input-box" placeholder="পাসওয়ার্ড">
+        <br><br>
+        <button class="btn-action" onclick="handleAuth()">লগইন / সাইন-আপ</button>
+    </div>
+
+    <div id="screen-home" class="screen hidden">
+        <div class="app-header">
+            <h2 style="margin:0">Public Service</h2>
+            <small>কোথায় যেতে চান?</small>
+        </div>
+        <div style="padding: 20px;">
+            <div class="input-box" style="display:flex; align-items:center; gap:10px;">
+                <i class="fa fa-circle" style="color:green; font-size:10px;"></i>
+                <input type="text" id="p-loc" placeholder="পিকআপ লোকেশন" style="background:none; border:none; width:100%; outline:none;">
+            </div>
+            <div class="input-box" style="display:flex; align-items:center; gap:10px;">
+                <i class="fa fa-map-marker-alt" style="color:red; font-size:14px;"></i>
+                <input type="text" id="d-loc" placeholder="গন্তব্য বা ড্রপ লোকেশন" style="background:none; border:none; width:100%; outline:none;">
+            </div>
+            
+            <h4 style="margin: 20px 0 10px;">গাড়ি পছন্দ করুন</h4>
+            <div id="v-list">
+                <div class="ride-card active" onclick="selV('Bike', this)"><i class="fa-solid fa-motorcycle"></i><div class="ride-info"><b>Bike (বাইক)</b><small>দ্রুত যাতায়াত</small></div></div>
+                <div class="ride-card" onclick="selV('Toto', this)"><i class="fa-solid fa-van-shuttle"></i><div class="ride-info"><b>Toto (টোটো)</b><small>লোকাল যাতায়াত</small></div></div>
+                <div class="ride-card" onclick="selV('Auto', this)"><i class="fa-solid fa-car-side"></i><div class="ride-info"><b>Auto (অটো)</b><small>পরিবার নিয়ে</small></div></div>
+                <div class="ride-card" onclick="selV('Ambulance', this)"><i class="fa-solid fa-truck-medical"></i><div class="ride-info"><b>Ambulance</b><small>ইমারজেন্সি সেবা</small></div></div>
+            </div>
+            <button class="btn-action" onclick="confirmRide()">রাইড বুক করুন</button>
+        </div>
+    </div>
+
+    <div id="screen-driver" class="screen hidden" style="padding: 20px;">
+        <div id="d-pending" class="hidden">
+            <div style="text-align:center; padding: 50px 20px;">
+                <i class="fa fa-lock" style="font-size: 60px; color: #f39c12;"></i>
+                <h2>অ্যাকাউন্ট নিষ্ক্রিয়!</h2>
+                <p>আপনার ড্রাইভার আইডি এখনো একটিভ নয়। দয়া করে ৳৫০ পেমেন্ট করে অ্যাডমিনকে ফোন করুন।</p>
+                <button class="btn-action" style="background:#555">কল অ্যাডমিন (6289071110)</button>
+            </div>
+        </div>
+        <div id="d-active" class="hidden">
+            <div style="background:var(--dark); color:white; padding:25px; border-radius:20px; text-align:center;">
+                <p>আজকের আয়</p>
+                <h1 id="d-wallet">৳ 0</h1>
+                <p id="d-total">মোট রাইড: 0</p>
+            </div>
+            <div style="text-align:center; margin-top:50px;">
+                <div class="loader" style="margin:auto; border-top-color:var(--main)"></div>
+                <h3>আপনি অনলাইন আছেন</h3>
+                <p>নতুন ভাড়ার জন্য অপেক্ষা করুন...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-admin" class="screen hidden" style="padding: 20px;">
+        <h2>মাস্টার অ্যাডমিন কন্ট্রোল</h2>
+        <div id="admin-drivers-list"></div>
+    </div>
+
+    <div class="nav-bottom hidden" id="app-nav">
+        <div class="nav-tab active" onclick="tab('home')"><i class="fa fa-home"></i>হোম</div>
+        <div class="nav-tab" onclick="tab('driver')"><i class="fa fa-car"></i>ড্রাইভার</div>
+        <div class="nav-tab"
